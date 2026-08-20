@@ -1,0 +1,1423 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SISPEDAL KOLAKA - Spreadsheet & Dashboard Rawan Kecelakaan Realtime</title>
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Leaflet CSS & JS for Interactive Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <!-- Chart.js for Dashboard Analytics -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- SheetJS (XLSX) for Exporting Spreadsheet -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        dishub: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            500: '#3b82f6',
+                            700: '#1d4ed8',
+                            800: '#1e40af',
+                            900: '#1e3a8a',
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Plus Jakarta Sans', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; }
+        .leaflet-popup-content-wrapper { border-radius: 12px; padding: 4px; }
+        @media print {
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            body { background: white !important; color: black !important; }
+            .page-break { page-break-after: always; }
+        }
+        .print-only { display: none; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+    <!-- Top Header Bar -->
+    <header class="bg-dishub-900 text-white shadow-lg sticky top-0 z-30 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-20">
+                <!-- Brand Info & Cloud Sync Status -->
+                <div class="flex items-center space-x-4">
+                    <div class="bg-white/10 p-2.5 rounded-xl border border-white/20 backdrop-blur-md">
+                        <i class="fa-solid fa-triangle-exclamation text-amber-400 text-2xl"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center space-x-2">
+                            <h1 class="font-bold text-lg sm:text-xl tracking-tight leading-tight">SISPEDAL KOLAKA</h1>
+                            <!-- Multi-User Sync Badge -->
+                            <span id="cloud-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1">
+                                <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-ping"></span>
+                                <span>Menghubungkan...</span>
+                            </span>
+                        </div>
+                        <p class="text-xs text-blue-200 font-light">Sistem Informasi Kolaboratif Daerah Rawan Kecelakaan - DISHUB Kab. Kolaka</p>
+                    </div>
+                </div>
+
+                <!-- Navigation Tabs -->
+                <nav class="hidden md:flex space-x-1 bg-dishub-800/80 p-1.5 rounded-xl border border-dishub-700/50">
+                    <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-btn px-4 py-2 text-sm font-medium rounded-lg transition-all duration-200 bg-white text-dishub-900 shadow">
+                        <i class="fa-solid fa-chart-pie mr-2"></i>Dashboard & Peta
+                    </button>
+                    <button onclick="switchTab('spreadsheet')" id="nav-spreadsheet" class="nav-btn px-4 py-2 text-sm font-medium rounded-lg text-blue-100 hover:text-white hover:bg-white/10 transition-all duration-200">
+                        <i class="fa-solid fa-table-cells mr-2"></i>Data Spreadsheet
+                    </button>
+                    <button onclick="switchTab('reports')" id="nav-reports" class="nav-btn px-4 py-2 text-sm font-medium rounded-lg text-blue-100 hover:text-white hover:bg-white/10 transition-all duration-200">
+                        <i class="fa-solid fa-file-invoice-dollar mr-2"></i>Laporan DISHUB
+                    </button>
+                </nav>
+
+                <!-- Action Button -->
+                <div class="flex items-center space-x-3">
+                    <button onclick="openModal()" class="bg-amber-500 hover:bg-amber-600 text-slate-900 font-semibold px-4 py-2.5 rounded-xl text-sm transition-all duration-200 shadow-lg shadow-amber-500/20 flex items-center space-x-2">
+                        <i class="fa-solid fa-plus"></i>
+                        <span class="hidden sm:inline">Tambah Titik Rawan</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mobile Nav Bar -->
+        <div class="md:hidden flex border-t border-dishub-800 bg-dishub-900 px-4 py-2 justify-around text-xs">
+            <button onclick="switchTab('dashboard')" id="mobile-nav-dashboard" class="mobile-nav-btn text-white font-semibold flex flex-col items-center py-1">
+                <i class="fa-solid fa-chart-pie mb-1"></i> Dashboard
+            </button>
+            <button onclick="switchTab('spreadsheet')" id="mobile-nav-spreadsheet" class="mobile-nav-btn text-blue-300 flex flex-col items-center py-1">
+                <i class="fa-solid fa-table-cells mb-1"></i> Spreadsheet
+            </button>
+            <button onclick="switchTab('reports')" id="mobile-nav-reports" class="mobile-nav-btn text-blue-300 flex flex-col items-center py-1">
+                <i class="fa-solid fa-file-lines mb-1"></i> Laporan
+            </button>
+        </div>
+    </header>
+
+    <main class="flex-grow max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 no-print">
+
+        <!-- TAB 1: DASHBOARD & PETA -->
+        <div id="tab-dashboard" class="tab-content space-y-6">
+            
+            <!-- Summary Statistic Cards -->
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Titik Rawan</p>
+                        <h3 id="stat-total-blackspots" class="text-3xl font-extrabold text-slate-900 mt-1">0</h3>
+                        <p class="text-xs text-slate-500 mt-1">Tersinkron di Database Cloud</p>
+                    </div>
+                    <div class="bg-blue-50 text-blue-600 p-3.5 rounded-2xl">
+                        <i class="fa-solid fa-map-location-dot text-2xl"></i>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Kerawanan Tinggi</p>
+                        <h3 id="stat-high-risk" class="text-3xl font-extrabold text-red-600 mt-1">0</h3>
+                        <p class="text-xs text-red-500 font-medium mt-1">Prioritas Utama Penanganan</p>
+                    </div>
+                    <div class="bg-red-50 text-red-600 p-3.5 rounded-2xl">
+                        <i class="fa-solid fa-triangle-exclamation text-2xl"></i>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Kerawanan Sedang</p>
+                        <h3 id="stat-medium-risk" class="text-3xl font-extrabold text-amber-500 mt-1">0</h3>
+                        <p class="text-xs text-amber-600 font-medium mt-1">Pengawasan Berkala</p>
+                    </div>
+                    <div class="bg-amber-50 text-amber-600 p-3.5 rounded-2xl">
+                        <i class="fa-solid fa-circle-exclamation text-2xl"></i>
+                    </div>
+                </div>
+
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex items-center justify-between">
+                    <div>
+                        <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Fasilitas Rusak/Minim</p>
+                        <h3 id="stat-facility-issues" class="text-3xl font-extrabold text-slate-800 mt-1">0</h3>
+                        <p class="text-xs text-slate-500 mt-1">Perlu Intervensi DISHUB</p>
+                    </div>
+                    <div class="bg-slate-100 text-slate-700 p-3.5 rounded-2xl">
+                        <i class="fa-solid fa-road-barrier text-2xl"></i>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Map and Analytics Grid -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Interactive Leaflet Map -->
+                <div class="lg:col-span-2 bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-col">
+                    <div class="flex items-center justify-between mb-3 px-2">
+                        <div>
+                            <h2 class="font-bold text-slate-800 text-base flex items-center">
+                                <i class="fa-solid fa-map text-dishub-700 mr-2"></i> Peta Persebaran Titik Rawan Kecelakaan Kolaka
+                            </h2>
+                            <p class="text-xs text-slate-500">Klik marker pada peta untuk melihat detail foto, penyebab, dan rekomendasi.</p>
+                        </div>
+                        <span class="text-xs bg-dishub-50 text-dishub-700 font-semibold px-2.5 py-1 rounded-full border border-dishub-100 flex items-center gap-1">
+                            <i class="fa-solid fa-wifi text-[10px] text-emerald-500"></i>
+                            Live GPS Map
+                        </span>
+                    </div>
+                    <div id="map" class="w-full h-[420px] rounded-xl border border-slate-200 z-10"></div>
+                </div>
+
+                <!-- Cause Breakdown Chart -->
+                <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200 flex flex-col justify-between">
+                    <div>
+                        <h2 class="font-bold text-slate-800 text-base mb-1 flex items-center">
+                            <i class="fa-solid fa-chart-pie text-dishub-700 mr-2"></i> Penyebab Utama Kecelakaan
+                        </h2>
+                        <p class="text-xs text-slate-500 mb-4">Persentase faktor pemicu kecelakaan lalu lintas</p>
+                        <div class="relative w-full h-[260px] flex items-center justify-center">
+                            <canvas id="causeChart"></canvas>
+                        </div>
+                    </div>
+                    <div class="mt-4 pt-3 border-t border-slate-100 text-xs text-slate-500 flex justify-between items-center">
+                        <span>Sumber Data: Tim DISHUB Kolaka</span>
+                        <span class="font-semibold text-dishub-700 flex items-center gap-1">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span> Realtime Sync
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Facility Condition Breakdown -->
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200">
+                <h2 class="font-bold text-slate-800 text-base mb-1 flex items-center">
+                    <i class="fa-solid fa-traffic-light text-dishub-700 mr-2"></i> Status Facility Jalan & Tindakan Rekomendasi
+                </h2>
+                <p class="text-xs text-slate-500 mb-4">Ringkasan kondisi penerangan, rambu, dan marka jalan di jalur rawan</p>
+                <div class="relative w-full h-[220px]">
+                    <canvas id="facilityChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 2: DATA SPREADSHEET VIEW -->
+        <div id="tab-spreadsheet" class="tab-content hidden space-y-4">
+            
+            <!-- Table Controls / Filter Header -->
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div class="flex flex-wrap items-center gap-3 w-full md:w-auto">
+                    <!-- Search Input -->
+                    <div class="relative flex-1 md:w-64">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+                        <input type="text" id="table-search" oninput="filterData()" placeholder="Cari jalan, penyebab, rekomendasi..." class="w-full pl-9 pr-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-dishub-500">
+                    </div>
+
+                    <!-- Risk Filter -->
+                    <select id="filter-risk" onchange="filterData()" class="px-3 py-2 text-sm bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-dishub-500">
+                        <option value="ALL">Semua Tingkat Kerawanan</option>
+                        <option value="Tinggi">Tinggi (Merah)</option>
+                        <option value="Sedang">Sedang (Kuning)</option>
+                        <option value="Rendah">Rendah (Hijau)</option>
+                    </select>
+                </div>
+
+                <!-- Export & Quick Actions -->
+                <div class="flex items-center space-x-2">
+                    <button onclick="exportToExcel()" class="bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold px-3.5 py-2.5 rounded-xl transition-all shadow-sm flex items-center space-x-1.5">
+                        <i class="fa-solid fa-file-excel text-sm"></i>
+                        <span>Export Excel (.xlsx)</span>
+                    </button>
+                    <button onclick="exportToCSV()" class="bg-slate-700 hover:bg-slate-800 text-white text-xs font-semibold px-3.5 py-2.5 rounded-xl transition-all shadow-sm flex items-center space-x-1.5">
+                        <i class="fa-solid fa-file-csv text-sm"></i>
+                        <span>Export CSV</span>
+                    </button>
+                    <button onclick="resetData()" title="Isi Ulang Data Sampel Standar" class="p-2.5 text-slate-500 hover:text-red-600 hover:bg-red-50 border border-slate-200 rounded-xl transition-all flex items-center space-x-1">
+                        <i class="fa-solid fa-rotate-right"></i>
+                        <span class="text-xs font-medium hidden sm:inline">Reset Sampel</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Interactive Spreadsheet Data Table -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                <div class="overflow-x-auto custom-scrollbar max-h-[600px]">
+                    <table class="w-full text-left text-xs border-collapse">
+                        <thead class="bg-slate-100 text-slate-700 uppercase font-semibold sticky top-0 z-20 shadow-sm border-b border-slate-200">
+                            <tr>
+                                <th class="p-3 w-12 text-center">No</th>
+                                <th class="p-3 w-28">Foto Lokasi</th>
+                                <th class="p-3 min-w-[160px]">Nama Jalan & Wilayah</th>
+                                <th class="p-3 min-w-[150px]">Titik Koordinat</th>
+                                <th class="p-3 w-28">Kerawanan</th>
+                                <th class="p-3 min-w-[180px]">Penyebab Utama Kecelakaan</th>
+                                <th class="p-3 min-w-[200px]">Kondisi Fasilitas Jalan saat ini</th>
+                                <th class="p-3 min-w-[220px]">Rekomendasi Penanganan DISHUB</th>
+                                <th class="p-3 w-32 text-center">Aksi Tim</th>
+                            </tr>
+                        </thead>
+                        <tbody id="spreadsheet-tbody" class="divide-y divide-slate-100 bg-white">
+                            <!-- Rows rendered dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+                <div class="bg-slate-50 px-4 py-3 border-t border-slate-200 text-xs text-slate-500 flex justify-between items-center">
+                    <span id="showing-count">Menampilkan 0 dari 0 data</span>
+                    <span class="text-slate-500 flex items-center gap-1">
+                        <i class="fa-solid fa-cloud text-dishub-600"></i> Sinkronisasi Cloud Otomatis Seluruh Perangkat Tim
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: LAPORAN DISHUB & CETAK -->
+        <div id="tab-reports" class="tab-content hidden space-y-6">
+            
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+                <div>
+                    <h2 class="font-bold text-lg text-slate-900">Laporan Eksekutif Daerah Rawan Kecelakaan</h2>
+                    <p class="text-xs text-slate-500 mt-0.5">Dinas Perhubungan Kabupaten Kolaka - Provinsi Sulawesi Tenggara</p>
+                </div>
+                <div class="flex items-center space-x-3">
+                    <button onclick="window.print()" class="bg-dishub-800 hover:bg-dishub-900 text-white text-sm font-semibold px-4 py-2.5 rounded-xl shadow-md transition flex items-center space-x-2">
+                        <i class="fa-solid fa-print"></i>
+                        <span>Cetak / Simpan PDF Laporan</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Preview Laporan Resmi Box -->
+            <div class="bg-white p-8 rounded-2xl shadow-sm border border-slate-200 space-y-6">
+                <!-- Kop Surat Preview -->
+                <div class="border-b-4 border-double border-slate-800 pb-4 text-center">
+                    <h2 class="font-extrabold text-base uppercase text-slate-900 tracking-wide">PEMERINTAH KABUPATEN KOLAKA</h2>
+                    <h1 class="font-black text-xl uppercase text-dishub-900 tracking-wider">DINAS PERHUBUNGAN</h1>
+                    <p class="text-xs text-slate-600 mt-1">Jl. Pemuda No. 12, Kompleks Perkantoran Pemda Kolaka, Sulawesi Tenggara</p>
+                    <p class="text-xs text-slate-500">Email: dishub@kolakakab.go.id | Kode Pos: 93511</p>
+                </div>
+
+                <div class="text-center py-2">
+                    <h3 class="font-extrabold text-slate-900 text-base uppercase underline tracking-wider">LAPORAN REKAPITULASI DAERAH RAWAN KECELAKAAN (BLACKSPOT)</h3>
+                    <p class="text-xs text-slate-500 mt-1" id="report-date-string"></p>
+                </div>
+
+                <!-- Executive Summary Box -->
+                <div class="grid grid-cols-3 gap-4 bg-slate-50 p-4 rounded-xl border border-slate-200">
+                    <div class="text-center">
+                        <span class="text-xs text-slate-500 block">Total Titik Diidentifikasi</span>
+                        <span id="rep-stat-total" class="font-extrabold text-lg text-slate-800">0</span>
+                    </div>
+                    <div class="text-center border-x border-slate-200">
+                        <span class="text-xs text-slate-500 block">Titik Risiko High/Tinggi</span>
+                        <span id="rep-stat-high" class="font-extrabold text-lg text-red-600">0</span>
+                    </div>
+                    <div class="text-center">
+                        <span class="text-xs text-slate-500 block">Status Tindak Lanjut</span>
+                        <span id="rep-stat-rec" class="font-extrabold text-lg text-emerald-600">100% Terusulkan</span>
+                    </div>
+                </div>
+
+                <!-- Report Table -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs border border-slate-300">
+                        <thead class="bg-slate-200 text-slate-800 uppercase font-bold border-b border-slate-300">
+                            <tr>
+                                <th class="p-2.5 border-r border-slate-300 text-center w-8">No</th>
+                                <th class="p-2.5 border-r border-slate-300 w-36">Nama Jalan</th>
+                                <th class="p-2.5 border-r border-slate-300 w-32">Titik Koordinat</th>
+                                <th class="p-2.5 border-r border-slate-300 w-20 text-center">Kerawanan</th>
+                                <th class="p-2.5 border-r border-slate-300">Penyebab Utama Kecelakaan</th>
+                                <th class="p-2.5 border-r border-slate-300">Kondisi Fasilitas Jalan saat ini</th>
+                                <th class="p-2.5">Rekomendasi Penanganan DISHUB</th>
+                            </tr>
+                        </thead>
+                        <tbody id="report-tbody" class="divide-y divide-slate-300">
+                            <!-- Report rows rendered dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Signatures Section -->
+                <div class="grid grid-cols-2 gap-8 pt-8">
+                    <div class="text-center">
+                        <p class="text-xs text-slate-600">Mengetahui,</p>
+                        <p class="text-xs font-bold text-slate-800">Kepala Seksi Lalu Lintas</p>
+                        <div class="h-16"></div>
+                        <p class="text-xs font-bold underline text-slate-900">Drs. MUH. IHSAN NUR, SE</p>
+                        <p class="text-[11px] text-slate-500">NIP. 198205122007011005</p>
+                    </div>
+                    <div class="text-center">
+                        <p class="text-xs text-slate-600">Kolaka, <span id="report-signature-date"></span></p>
+                        <p class="text-xs font-bold text-slate-800">Tim Survey & Rekayasa Lalu Lintas</p>
+                        <div class="h-16"></div>
+                        <p class="text-xs font-bold underline text-slate-900">                </p>
+                        <p class="text-[11px] text-slate-500"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- MODAL FORM: Tambah / Edit Data Titik Rawan -->
+    <div id="modal-form" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden no-print">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto custom-scrollbar border border-slate-200">
+            <div class="bg-dishub-900 text-white p-4 px-6 flex justify-between items-center sticky top-0 z-10">
+                <h3 id="modal-title" class="font-bold text-base flex items-center">
+                    <i class="fa-solid fa-plus-circle text-amber-400 mr-2"></i> Tambah Titik Rawan Kecelakaan Baru
+                </h3>
+                <button onclick="closeModal()" class="text-slate-300 hover:text-white text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+
+            <form id="blackspot-form" onsubmit="saveData(event)" class="p-6 space-y-4 text-xs">
+                <input type="hidden" id="edit-id" value="">
+
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Nama Jalan & Wilayah / Kecamatan <span class="text-red-500">*</span></label>
+                    <input type="text" id="input-street" required placeholder="Contoh: Jl. Pemuda Km 4 (Depan Pasar Central), Kolaka" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-dishub-500 focus:outline-none">
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                    <div class="sm:col-span-2">
+                        <label class="block font-semibold text-slate-700 mb-1">Titik Koordinat (Lat, Lng) <span class="text-red-500">*</span></label>
+                        <div class="flex space-x-2">
+                            <input type="text" id="input-coords" required placeholder="-4.0485, 121.6042" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-dishub-500 focus:outline-none">
+                            <button type="button" onclick="getCurrentLocation()" title="Ambil GPS Saat Ini" class="bg-slate-200 hover:bg-slate-300 text-slate-700 px-3 rounded-xl flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap">
+                                <i class="fa-solid fa-location-crosshairs text-dishub-700"></i>
+                                <span class="hidden sm:inline">GPS</span>
+                            </button>
+                            <button type="button" onclick="setPresetCoords()" title="Gunakan Koordinat Pusat Kolaka" class="bg-blue-50 hover:bg-blue-100 text-dishub-800 border border-dishub-200 px-3 rounded-xl flex items-center gap-1.5 text-xs font-semibold whitespace-nowrap">
+                                <i class="fa-solid fa-map-pin text-amber-500"></i>
+                                <span class="hidden sm:inline">Pusat Kolaka</span>
+                            </button>
+                        </div>
+                        <span class="text-[10px] text-slate-400">Format: Latitude, Longitude (Contoh: -4.0532, 121.6045)</span>
+                    </div>
+                    <div>
+                        <label class="block font-semibold text-slate-700 mb-1">Tingkat Kerawanan <span class="text-red-500">*</span></label>
+                        <select id="input-risk" required class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-dishub-500 focus:outline-none font-semibold">
+                            <option value="Tinggi">Tinggi (High Risk)</option>
+                            <option value="Sedang">Sedang (Medium)</option>
+                            <option value="Rendah">Rendah (Low Risk)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Penyebab Utama Kecelakaan <span class="text-red-500">*</span></label>
+                    <input type="text" id="input-cause" required placeholder="Contoh: Tikungan Tajam, Penerangan Jalan Kurang, Minim Rambu" class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-dishub-500 focus:outline-none">
+                </div>
+
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Kondisi Fasilitas Jalan saat ini <span class="text-red-500">*</span></label>
+                    <textarea id="input-facility" rows="2" required placeholder="Contoh: Lampu Penerangan Jalan Umum (PJU) padam, Marka jalan pudar, Belum ada cermin tikungan." class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-dishub-500 focus:outline-none"></textarea>
+                </div>
+
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Rekomendasi Penanganan DISHUB <span class="text-red-500">*</span></label>
+                    <textarea id="input-recommendation" rows="2" required placeholder="Contoh: Pemasangan 2 Unit PJU Solar Cell, Pembuatan Warning Light Flash, Pengecatan Ulang Marka Jalan." class="w-full p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-dishub-500 focus:outline-none"></textarea>
+                </div>
+
+                <div>
+                    <label class="block font-semibold text-slate-700 mb-1">Foto Lokasi (Upload File atau URL Gambar)</label>
+                    <div class="flex flex-col sm:flex-row gap-2 items-center">
+                        <input type="text" id="input-photo-url" placeholder="URL Foto (https://...)" class="flex-1 p-2.5 bg-slate-50 border border-slate-300 rounded-xl focus:ring-2 focus:ring-dishub-500 focus:outline-none text-xs">
+                        <span class="text-slate-400">atau</span>
+                        <input type="file" id="input-photo-file" accept="image/*" onchange="handleFileUpload(event)" class="text-xs text-slate-500 file:mr-2 file:py-2 file:px-3 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-dishub-50 file:text-dishub-700 hover:file:bg-dishub-100">
+                    </div>
+                    <div id="photo-preview-container" class="mt-2 hidden">
+                        <p class="text-[10px] text-slate-400 mb-1">Preview Foto Lokasi:</p>
+                        <img id="photo-preview" src="" alt="Preview" class="h-28 rounded-xl object-cover border border-slate-200">
+                    </div>
+                </div>
+
+                <div class="pt-4 border-t border-slate-200 flex justify-end space-x-2">
+                    <button type="button" onclick="closeModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold rounded-xl transition">
+                        Batal
+                    </button>
+                    <button type="submit" id="submit-btn" class="px-5 py-2 bg-dishub-800 hover:bg-dishub-900 text-white font-semibold rounded-xl shadow-md transition flex items-center space-x-1.5">
+                        <i class="fa-solid fa-cloud-arrow-up"></i>
+                        <span>Simpan Data Cloud</span>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- DETAIL MODAL FOR MAP POPUP OR TABLE -->
+    <div id="modal-detail" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden no-print">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden border border-slate-200">
+            <div id="detail-header" class="p-4 bg-dishub-900 text-white flex justify-between items-center">
+                <h3 class="font-bold text-sm flex items-center">
+                    <i class="fa-solid fa-circle-info mr-2 text-amber-400"></i> Detail Titik Rawan Kecelakaan
+                </h3>
+                <button onclick="closeDetailModal()" class="text-slate-300 hover:text-white text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            <div class="p-5 space-y-3 text-xs" id="detail-body">
+                <!-- Dynamic Detail Content -->
+            </div>
+            <div class="bg-slate-50 p-3 px-5 border-t border-slate-200 flex justify-end">
+                <button onclick="closeDetailModal()" class="px-4 py-1.5 bg-slate-200 hover:bg-slate-300 text-slate-800 font-semibold rounded-lg">Tutup</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- CUSTOM CONFIRMATION / ALERT DIALOG -->
+    <div id="custom-dialog" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden no-print">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full overflow-hidden border border-slate-200">
+            <div class="p-6 text-center">
+                <div id="dialog-icon-bg" class="w-14 h-14 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i id="dialog-icon" class="fa-solid fa-triangle-exclamation text-2xl"></i>
+                </div>
+                <h3 id="dialog-title" class="font-bold text-slate-800 text-lg mb-2">Konfirmasi</h3>
+                <p id="dialog-message" class="text-xs text-slate-600 leading-relaxed mb-6">Apakah Anda yakin?</p>
+                <div class="flex space-x-3 justify-center">
+                    <button id="dialog-cancel-btn" onclick="closeCustomDialog(false)" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition">
+                        Batal
+                    </button>
+                    <button id="dialog-confirm-btn" onclick="closeCustomDialog(true)" class="px-5 py-2 bg-dishub-800 hover:bg-dishub-900 text-white text-xs font-semibold rounded-xl shadow-md transition">
+                        Ya, Lanjutkan
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- PRINT ONLY ELEMENT -->
+    <div class="print-only p-8 text-black font-sans">
+        <div class="text-center border-b-2 border-black pb-4 mb-4">
+            <h2 class="font-bold text-base uppercase">PEMERINTAH KABUPATEN KOLAKA</h2>
+            <h1 class="font-extrabold text-xl uppercase">DINAS PERHUBUNGAN</h1>
+            <p class="text-xs">Jl. Pemuda No. 12, Kompleks Perkantoran Pemda Kolaka, Sulawesi Tenggara</p>
+        </div>
+
+        <h3 class="text-center font-bold text-sm uppercase underline mb-4">LAPORAN DATA DAERAH RAWAN KECELAKAAN LALU LINTAS</h3>
+
+        <table class="w-full text-[10px] border-collapse border border-black mb-6">
+            <thead>
+                <tr class="bg-gray-200">
+                    <th class="border border-black p-1.5 text-center w-6">No</th>
+                    <th class="border border-black p-1.5">Nama Jalan</th>
+                    <th class="border border-black p-1.5">Koordinat</th>
+                    <th class="border border-black p-1.5 text-center">Tingkat</th>
+                    <th class="border border-black p-1.5">Penyebab Utama Kecelakaan</th>
+                    <th class="border border-black p-1.5">Kondisi Fasilitas Jalan</th>
+                    <th class="border border-black p-1.5">Rekomendasi DISHUB</th>
+                </tr>
+            </thead>
+            <tbody id="print-tbody">
+                <!-- Dynamic print content -->
+            </tbody>
+        </table>
+
+        <div class="grid grid-cols-2 text-[11px] mt-8">
+            <div class="text-center">
+                <p>Mengetahui,</p>
+                <p class="font-bold">Kepala Seksi Lalu Lintas</p>
+                <div class="h-16"></div>
+                <p class="font-bold underline">MUH.IHSAN NUR, SE</p>
+                <p>NIP. 198205122007011005</p>
+            </div>
+            <div class="text-center">
+                <p>Kolaka, <span class="print-date"></span></p>
+                <p class="font-bold">Tim Survey Rekayasa Lalu Lintas</p>
+                <div class="h-16"></div>
+                <p class="font-bold underline"></p>
+                <p></p>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        const initialBlackspots = [
+            {
+                id: 'BLK-001',
+                street: 'Jl. Pemuda (Km 4 - Km 5, Kel. Tahoa)',
+                coords: '-4.0532, 121.6045',
+                lat: -4.0532,
+                lng: 121.6045,
+                risk: 'Tinggi',
+                cause: 'Penerangan jalan malam minim & Tikungan tajam ganda',
+                facility: 'Lampu PJU 3 unit padam, Marka garis tidak terputus memudar, Guardrail belum ada.',
+                recommendation: 'Perbaikan 3 Unit PJU, Pemasangan Guardrail sepanjang 150m, Pengecatan Ulang Marka Jalan.',
+                photo: 'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?w=500&auto=format&fit=crop&q=60'
+            },
+            {
+                id: 'BLK-002',
+                street: 'Jl. Abadi (Depan SMAN 1 Kolaka, Kel. Laloeha)',
+                coords: '-4.0612, 121.5985',
+                lat: -4.0612,
+                lng: 121.5985,
+                risk: 'Sedang',
+                cause: 'Kepadatan jam penjemputan sekolah & Kecepatan kendaraan tinggi',
+                facility: 'Rambu Zona Selamat Sekolah (ZoSS) memudar, Speed bump aus/rata.',
+                recommendation: 'Pengecatan kembali Karpet Merah ZoSS, Pembuatan Speed Bump karet standar Dishub, Pemasangan Rambu Batas Kecepatan 20km/jam.',
+                photo: 'https://images.unsplash.com/photo-1596895111956-bf1cf0599ce5?w=500&auto=format&fit=crop&q=60'
+            },
+            {
+                id: 'BLK-003',
+                street: 'Jl. Poros Kolaka - Pomalaa (Sulaa, Kec. Baula)',
+                coords: '-4.1205, 121.6321',
+                lat: -4.1205,
+                lng: 121.6321,
+                risk: 'Tinggi',
+                cause: 'Jalur lurus bergelombang & Lalulintas kendaraan berat (Truk Industri)',
+                facility: 'Permukaan aspal berlubang, Belum ada rambu peringatan kendaraan berat & Warning Light.',
+                recommendation: 'Koordinasi PUPR perbaikan jalan berlubang, Pemasangan Warning Light Flashing Yellow 2 unit, Rambu Hati-Hati Kendaraan Panjang.',
+                photo: 'https://images.unsplash.com/photo-1506521781263-d8422e82f27a?w=500&auto=format&fit=crop&q=60'
+            },
+            {
+                id: 'BLK-004',
+                street: 'Jl. Pramuka (Pertigaan Pasar Lamokato)',
+                coords: '-4.0421, 121.5910',
+                lat: -4.0421,
+                lng: 121.5910,
+                risk: 'Sedang',
+                cause: 'Titik blindspot persimpangan & Parkir liar badan jalan',
+                facility: 'Cermin tikungan (Convex Mirror) pecah/rusak, Belum ada rambu dilarang parkir.',
+                recommendation: 'Penggantian Cermin Tikungan Stainless Steel 80cm, Pemasangan Rambu Dilarang Parkir, Penataan Titik Parkir Pedagang.',
+                photo: 'https://images.unsplash.com/photo-1584467541268-b040f83be3fd?w=500&auto=format&fit=crop&q=60'
+            },
+            {
+                id: 'BLK-005',
+                street: 'Jl. Trans Sulawesi (Sabalio, Kec. Wundulako)',
+                coords: '-4.0950, 121.6250',
+                lat: -4.0950,
+                lng: 121.6250,
+                risk: 'Rendah',
+                cause: 'Kurangnya rambu penunjuk arah & Penerangan minim saat hujan/malam',
+                facility: 'Lampu PJU kurang, Rambu penunjuk arah jembatan/penyempitan belum memadai.',
+                recommendation: 'Penambahan 2 Unit PJU Tenaga Surya, Pemasangan Rambu Penyempitan Jalan (Satu Arah Bertahap).',
+                photo: 'https://images.unsplash.com/photo-1519817650390-64a93db51149?w=500&auto=format&fit=crop&q=60'
+            }
+        ];
+
+        // Firebase Setup & Environment variables
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'kolaka-dishub-app';
+        const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {
+            apiKey: "demo-key",
+            authDomain: "demo.firebaseapp.com",
+            projectId: "demo-project",
+            storageBucket: "demo.appspot.com"
+        };
+
+        let app, db, auth;
+        let currentUser = null;
+        let blackspots = [];
+        let map = null;
+        let mapMarkers = [];
+        let causeChartInstance = null;
+        let facilityChartInstance = null;
+        let currentUploadedPhotoBase64 = '';
+        let unsubscribeSnapshot = null;
+        let dialogResolver = null;
+
+        function showConfirmDialog(title, message, isDangerous = false) {
+            return new Promise((resolve) => {
+                dialogResolver = resolve;
+                document.getElementById('dialog-title').innerText = title;
+                document.getElementById('dialog-message').innerText = message;
+                
+                const cancelBtn = document.getElementById('dialog-cancel-btn');
+                const confirmBtn = document.getElementById('dialog-confirm-btn');
+                const iconBg = document.getElementById('dialog-icon-bg');
+                const icon = document.getElementById('dialog-icon');
+
+                cancelBtn.classList.remove('hidden');
+
+                if (isDangerous) {
+                    iconBg.className = 'w-14 h-14 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4';
+                    icon.className = 'fa-solid fa-trash-can text-2xl';
+                    confirmBtn.className = 'px-5 py-2 bg-red-600 hover:bg-red-700 text-white text-xs font-semibold rounded-xl shadow-md transition';
+                } else {
+                    iconBg.className = 'w-14 h-14 bg-amber-100 text-amber-600 rounded-full flex items-center justify-center mx-auto mb-4';
+                    icon.className = 'fa-solid fa-triangle-exclamation text-2xl';
+                    confirmBtn.className = 'px-5 py-2 bg-dishub-800 hover:bg-dishub-900 text-white text-xs font-semibold rounded-xl shadow-md transition';
+                }
+
+                document.getElementById('custom-dialog').classList.remove('hidden');
+            });
+        }
+
+        function showAlertDialog(title, message) {
+            return new Promise((resolve) => {
+                dialogResolver = resolve;
+                document.getElementById('dialog-title').innerText = title;
+                document.getElementById('dialog-message').innerText = message;
+                
+                const cancelBtn = document.getElementById('dialog-cancel-btn');
+                const confirmBtn = document.getElementById('dialog-confirm-btn');
+                const iconBg = document.getElementById('dialog-icon-bg');
+                const icon = document.getElementById('dialog-icon');
+
+                cancelBtn.classList.add('hidden');
+                iconBg.className = 'w-14 h-14 bg-blue-100 text-blue-600 rounded-full flex items-center justify-center mx-auto mb-4';
+                icon.className = 'fa-solid fa-circle-info text-2xl';
+                confirmBtn.className = 'px-5 py-2 bg-dishub-800 hover:bg-dishub-900 text-white text-xs font-semibold rounded-xl shadow-md transition';
+
+                document.getElementById('custom-dialog').classList.remove('hidden');
+            });
+        }
+
+        function closeCustomDialog(result) {
+            document.getElementById('custom-dialog').classList.add('hidden');
+            if (dialogResolver) {
+                dialogResolver(result);
+                dialogResolver = null;
+            }
+        }
+
+        async function initCloudSync() {
+            try {
+                app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    currentUser = user;
+                    if (user) {
+                        updateCloudBadge('connected');
+                        setupRealtimeListener();
+                    } else {
+                        updateCloudBadge('connecting');
+                    }
+                });
+
+            } catch (e) {
+                console.error("Cloud connection error, using local fallback:", e);
+                updateCloudBadge('offline');
+                const savedLocal = localStorage.getItem('sispedal_local_data');
+                if (savedLocal) {
+                    blackspots = JSON.parse(savedLocal);
+                } else {
+                    blackspots = [...initialBlackspots];
+                }
+                renderAllViews();
+            }
+        }
+
+        function updateCloudBadge(status) {
+            const badge = document.getElementById('cloud-badge');
+            if (!badge) return;
+
+            if (status === 'connected') {
+                badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5';
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span> <span>Tim Live Sync Aktif</span>`;
+            } else if (status === 'offline') {
+                badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-red-500/20 text-red-300 border border-red-500/30 flex items-center gap-1.5';
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-red-400"></span> <span>Offline / Lokal Mode</span>`;
+            } else {
+                badge.className = 'px-2.5 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/30 flex items-center gap-1.5';
+                badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span> <span>Menghubungkan...</span>`;
+            }
+        }
+
+        function setupRealtimeListener() {
+            if (!currentUser || !db) return;
+
+            const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'blackspots');
+
+            if (unsubscribeSnapshot) unsubscribeSnapshot();
+
+            let hasInitialized = localStorage.getItem('sispedal_seeded') === 'true';
+
+            unsubscribeSnapshot = onSnapshot(colRef, (snapshot) => {
+                // Perbaikan: Hanya melakukan seeding awal jika belum pernah diseed sebelumnya
+                if (snapshot.empty && !hasInitialized) {
+                    localStorage.setItem('sispedal_seeded', 'true');
+                    seedDefaultData();
+                    return;
+                }
+
+                localStorage.setItem('sispedal_seeded', 'true');
+
+                const list = [];
+                snapshot.forEach((docSnap) => {
+                    list.push({ id: docSnap.id, ...docSnap.data() });
+                });
+
+                blackspots = list;
+                localStorage.setItem('sispedal_local_data', JSON.stringify(blackspots));
+                renderAllViews();
+            }, (error) => {
+                console.error("Firestore error:", error);
+                updateCloudBadge('offline');
+                const savedLocal = localStorage.getItem('sispedal_local_data');
+                if (savedLocal) blackspots = JSON.parse(savedLocal);
+                renderAllViews();
+            });
+        }
+
+        async function seedDefaultData() {
+            if (!currentUser || !db) return;
+            const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'blackspots');
+            for (const item of initialBlackspots) {
+                const docRef = doc(colRef, item.id);
+                await setDoc(docRef, item);
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            initLeafletMap();
+            initCharts();
+            updateDates();
+            initCloudSync();
+        });
+
+        function updateDates() {
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            const todayStr = new Date().toLocaleDateString('id-ID', options);
+            
+            const repDateStr = document.getElementById('report-date-string');
+            if(repDateStr) repDateStr.innerText = 'Per Tanggal Laporan: ' + todayStr;
+
+            const repSigDate = document.getElementById('report-signature-date');
+            if(repSigDate) repSigDate.innerText = new Date().toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' });
+
+            const printDates = document.querySelectorAll('.print-date');
+            printDates.forEach(el => el.innerText = new Date().toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' }));
+        }
+
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            
+            const target = document.getElementById(`tab-${tabId}`);
+            if (target) target.classList.remove('hidden');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('bg-white', 'text-dishub-900', 'shadow');
+                btn.classList.add('text-blue-100', 'hover:text-white', 'hover:bg-white/10');
+            });
+            const activeBtn = document.getElementById(`nav-${tabId}`);
+            if (activeBtn) {
+                activeBtn.classList.add('bg-white', 'text-dishub-900', 'shadow');
+                activeBtn.classList.remove('text-blue-100', 'hover:text-white', 'hover:bg-white/10');
+            }
+
+            document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+                btn.classList.remove('text-white', 'font-semibold');
+                btn.classList.add('text-blue-300');
+            });
+            const activeMobileBtn = document.getElementById(`mobile-nav-${tabId}`);
+            if (activeMobileBtn) {
+                activeMobileBtn.classList.add('text-white', 'font-semibold');
+                activeMobileBtn.classList.remove('text-blue-300');
+            }
+
+            if (tabId === 'dashboard' && map) {
+                setTimeout(() => { map.invalidateSize(); }, 200);
+            }
+        }
+
+        function initLeafletMap() {
+            map = L.map('map').setView([-4.055, 121.605], 12);
+
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                maxZoom: 19,
+                attribution: '&copy; OpenStreetMap contributors | DISHUB Kabupaten Kolaka'
+            }).addTo(map);
+
+            updateMapMarkers();
+        }
+
+        function getMarkerColor(risk) {
+            if (risk === 'Tinggi') return '#dc2626';
+            if (risk === 'Sedang') return '#f59e0b';
+            return '#10b981';
+        }
+
+        function updateMapMarkers() {
+            if (!map) return;
+
+            mapMarkers.forEach(m => map.removeLayer(m));
+            mapMarkers = [];
+
+            blackspots.forEach(spot => {
+                if (spot.lat && spot.lng) {
+                    const color = getMarkerColor(spot.risk);
+
+                    const marker = L.circleMarker([spot.lat, spot.lng], {
+                        radius: 9,
+                        fillColor: color,
+                        color: '#ffffff',
+                        weight: 2,
+                        opacity: 1,
+                        fillOpacity: 0.9
+                    }).addTo(map);
+
+                    const popupContent = `
+                        <div class="text-xs space-y-2 p-1 font-sans max-w-[220px]">
+                            <img src="${spot.photo}" alt="Lokasi" class="w-full h-24 object-cover rounded-lg border border-slate-200">
+                            <div>
+                                <span class="px-2 py-0.5 rounded-md font-bold text-[10px] text-white" style="background-color: ${color}">
+                                    Kerawanan ${spot.risk}
+                                </span>
+                                <h4 class="font-bold text-slate-800 text-xs mt-1.5">${spot.street}</h4>
+                            </div>
+                            <p class="text-slate-600 text-[11px]"><strong class="text-slate-800">Penyebab:</strong> ${spot.cause}</p>
+                            <p class="text-slate-600 text-[11px]"><strong class="text-slate-800">Rekomendasi:</strong> ${spot.recommendation}</p>
+                            <button onclick="openDetailModal('${spot.id}')" class="w-full bg-dishub-800 text-white font-semibold py-1 rounded text-[11px] hover:bg-dishub-900 transition">
+                                <i class="fa-solid fa-eye mr-1"></i> Detail & Kelola
+                            </button>
+                        </div>
+                    `;
+
+                    marker.bindPopup(popupContent);
+                    mapMarkers.push(marker);
+                }
+            });
+        }
+
+        function initCharts() {
+            const ctxCause = document.getElementById('causeChart').getContext('2d');
+            causeChartInstance = new Chart(ctxCause, {
+                type: 'doughnut',
+                data: {
+                    labels: [],
+                    datasets: [{
+                        data: [],
+                        backgroundColor: ['#ef4444', '#f59e0b', '#3b82f6', '#10b981', '#8b5cf6', '#ec4899'],
+                        borderWidth: 2,
+                        borderColor: '#ffffff'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { boxWidth: 12, font: { size: 10 } } }
+                    }
+                }
+            });
+
+            const ctxFacility = document.getElementById('facilityChart').getContext('2d');
+            facilityChartInstance = new Chart(ctxFacility, {
+                type: 'bar',
+                data: {
+                    labels: ['Tinggi', 'Sedang', 'Rendah'],
+                    datasets: [{
+                        label: 'Jumlah Titik Rawan',
+                        data: [0, 0, 0],
+                        backgroundColor: ['#dc2626', '#f59e0b', '#10b981'],
+                        borderRadius: 8
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        y: { beginAtZero: true, ticks: { stepSize: 1, font: { size: 10 } } },
+                        x: { ticks: { font: { size: 11 } } }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+        }
+
+        function updateCharts() {
+            if (!causeChartInstance || !facilityChartInstance) return;
+
+            const causeCounts = {};
+            blackspots.forEach(item => {
+                let mainKeyword = 'Lainnya';
+                if (item.cause.toLowerCase().includes('penerangan') || item.cause.toLowerCase().includes('pju')) mainKeyword = 'Penerangan Minim';
+                else if (item.cause.toLowerCase().includes('tikungan')) mainKeyword = 'Tikungan Tajam';
+                else if (item.cause.toLowerCase().includes('kecepatan') || item.cause.toLowerCase().includes('sekolah')) mainKeyword = 'Kecepatan / ZoSS';
+                else if (item.cause.toLowerCase().includes('berlubang') || item.cause.toLowerCase().includes('berat')) mainKeyword = 'Kondisi Jalan & Truk';
+                else if (item.cause.toLowerCase().includes('parkir')) mainKeyword = 'Parkir Liar';
+
+                causeCounts[mainKeyword] = (causeCounts[mainKeyword] || 0) + 1;
+            });
+
+            causeChartInstance.data.labels = Object.keys(causeCounts);
+            causeChartInstance.data.datasets[0].data = Object.values(causeCounts);
+            causeChartInstance.update();
+
+            const highRiskCount = blackspots.filter(b => b.risk === 'Tinggi').length;
+            const medRiskCount = blackspots.filter(b => b.risk === 'Sedang').length;
+            const lowRiskCount = blackspots.filter(b => b.risk === 'Rendah').length;
+
+            facilityChartInstance.data.datasets[0].data = [highRiskCount, medRiskCount, lowRiskCount];
+            facilityChartInstance.update();
+        }
+
+        function renderAllViews() {
+            renderStats();
+            updateMapMarkers();
+            updateCharts();
+            filterData();
+            renderReportTable();
+        }
+
+        function renderStats() {
+            document.getElementById('stat-total-blackspots').innerText = blackspots.length;
+            document.getElementById('stat-high-risk').innerText = blackspots.filter(b => b.risk === 'Tinggi').length;
+            document.getElementById('stat-medium-risk').innerText = blackspots.filter(b => b.risk === 'Sedang').length;
+            document.getElementById('stat-facility-issues').innerText = blackspots.length;
+
+            document.getElementById('rep-stat-total').innerText = blackspots.length;
+            document.getElementById('rep-stat-high').innerText = blackspots.filter(b => b.risk === 'Tinggi').length;
+        }
+
+        function filterData() {
+            const query = document.getElementById('table-search').value.toLowerCase();
+            const riskFilter = document.getElementById('filter-risk').value;
+
+            const filtered = blackspots.filter(item => {
+                const matchesQuery = item.street.toLowerCase().includes(query) ||
+                                     item.cause.toLowerCase().includes(query) ||
+                                     item.facility.toLowerCase().includes(query) ||
+                                     item.recommendation.toLowerCase().includes(query) ||
+                                     item.coords.toLowerCase().includes(query);
+
+                const matchesRisk = (riskFilter === 'ALL') || (item.risk === riskFilter);
+
+                return matchesQuery && matchesRisk;
+            });
+
+            renderTableRows(filtered);
+            document.getElementById('showing-count').innerText = `Menampilkan ${filtered.length} dari ${blackspots.length} data`;
+        }
+
+        function getRiskBadgeHTML(risk) {
+            if (risk === 'Tinggi') return `<span class="bg-red-100 text-red-700 px-2.5 py-1 rounded-full font-bold text-[10px] inline-flex items-center"><i class="fa-solid fa-circle text-[7px] mr-1 text-red-600"></i> Tinggi</span>`;
+            if (risk === 'Sedang') return `<span class="bg-amber-100 text-amber-700 px-2.5 py-1 rounded-full font-bold text-[10px] inline-flex items-center"><i class="fa-solid fa-circle text-[7px] mr-1 text-amber-600"></i> Sedang</span>`;
+            return `<span class="bg-emerald-100 text-emerald-700 px-2.5 py-1 rounded-full font-bold text-[10px] inline-flex items-center"><i class="fa-solid fa-circle text-[7px] mr-1 text-emerald-600"></i> Rendah</span>`;
+        }
+
+        function renderTableRows(data) {
+            const tbody = document.getElementById('spreadsheet-tbody');
+            tbody.innerHTML = '';
+
+            if (data.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="9" class="p-8 text-center text-slate-400">Tidak ada data daerah rawan kecelakaan yang ditemukan.</td></tr>`;
+                return;
+            }
+
+            data.forEach((item, index) => {
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition border-b border-slate-100";
+                tr.innerHTML = `
+                    <td class="p-3 text-center font-semibold text-slate-500">${index + 1}</td>
+                    <td class="p-3">
+                        <img src="${item.photo}" alt="Foto" class="w-20 h-14 object-cover rounded-lg border border-slate-200 cursor-pointer hover:opacity-90" onclick="openDetailModal('${item.id}')">
+                    </td>
+                    <td class="p-3 font-semibold text-slate-800">${item.street}</td>
+                    <td class="p-3 font-mono text-slate-600">
+                        <a href="https://maps.google.com/?q=${item.coords}" target="_blank" class="text-dishub-700 hover:underline flex items-center space-x-1" title="Buka di Google Maps">
+                            <i class="fa-solid fa-location-dot text-red-500"></i>
+                            <span>${item.coords}</span>
+                        </a>
+                    </td>
+                    <td class="p-3">${getRiskBadgeHTML(item.risk)}</td>
+                    <td class="p-3 text-slate-700">${item.cause}</td>
+                    <td class="p-3 text-slate-600">${item.facility}</td>
+                    <td class="p-3 font-medium text-dishub-900 bg-blue-50/40">${item.recommendation}</td>
+                    <td class="p-3 text-center">
+                        <div class="flex items-center justify-center space-x-1.5">
+                            <button onclick="editData('${item.id}')" title="Edit Data" class="px-2.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg text-[11px] transition flex items-center space-x-1 shadow-sm">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                                <span>Edit</span>
+                            </button>
+                            <button onclick="deleteData('${item.id}')" title="Hapus Data" class="px-2.5 py-1.5 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg text-[11px] transition flex items-center space-x-1 shadow-sm">
+                                <i class="fa-solid fa-trash-can"></i>
+                                <span>Hapus</span>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderReportTable() {
+            const reportTbody = document.getElementById('report-tbody');
+            const printTbody = document.getElementById('print-tbody');
+
+            reportTbody.innerHTML = '';
+            printTbody.innerHTML = '';
+
+            blackspots.forEach((item, index) => {
+                const tr = document.createElement('tr');
+                tr.className = index % 2 === 0 ? "bg-white" : "bg-slate-50";
+                tr.innerHTML = `
+                    <td class="p-2.5 border-r border-slate-300 text-center font-bold text-slate-600">${index + 1}</td>
+                    <td class="p-2.5 border-r border-slate-300 font-semibold text-slate-800">${item.street}</td>
+                    <td class="p-2.5 border-r border-slate-300 font-mono text-slate-600">${item.coords}</td>
+                    <td class="p-2.5 border-r border-slate-300 text-center">${getRiskBadgeHTML(item.risk)}</td>
+                    <td class="p-2.5 border-r border-slate-300 text-slate-700">${item.cause}</td>
+                    <td class="p-2.5 border-r border-slate-300 text-slate-600">${item.facility}</td>
+                    <td class="p-2.5 font-semibold text-dishub-900">${item.recommendation}</td>
+                `;
+                reportTbody.appendChild(tr);
+
+                const trPrint = document.createElement('tr');
+                trPrint.innerHTML = `
+                    <td class="border border-black p-1 text-center font-bold">${index + 1}</td>
+                    <td class="border border-black p-1 font-bold">${item.street}</td>
+                    <td class="border border-black p-1 font-mono">${item.coords}</td>
+                    <td class="border border-black p-1 text-center font-bold">${item.risk}</td>
+                    <td class="border border-black p-1">${item.cause}</td>
+                    <td class="border border-black p-1">${item.facility}</td>
+                    <td class="border border-black p-1 font-semibold">${item.recommendation}</td>
+                `;
+                printTbody.appendChild(trPrint);
+            });
+        }
+
+        function openModal() {
+            document.getElementById('edit-id').value = '';
+            document.getElementById('blackspot-form').reset();
+            document.getElementById('modal-title').innerHTML = `<i class="fa-solid fa-plus-circle text-amber-400 mr-2"></i> Tambah Titik Rawan Kecelakaan Baru`;
+            document.getElementById('photo-preview-container').classList.add('hidden');
+            currentUploadedPhotoBase64 = '';
+            document.getElementById('modal-form').classList.remove('hidden');
+        }
+
+        function closeModal() {
+            document.getElementById('modal-form').classList.add('hidden');
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    currentUploadedPhotoBase64 = e.target.result;
+                    document.getElementById('photo-preview').src = currentUploadedPhotoBase64;
+                    document.getElementById('photo-preview-container').classList.remove('hidden');
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        function getCurrentLocation() {
+            if (navigator.geolocation) {
+                const options = {
+                    enableHighAccuracy: true,
+                    timeout: 10000,
+                    maximumAge: 0
+                };
+                
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        const lat = position.coords.latitude.toFixed(6);
+                        const lng = position.coords.longitude.toFixed(6);
+                        document.getElementById('input-coords').value = `${lat}, ${lng}`;
+                        showAlertDialog('GPS Berhasil', `Koordinat lokasi berhasil didapatkan: ${lat}, ${lng}`);
+                    },
+                    (error) => {
+                        let detailMsg = 'Gagal mengambil titik GPS.';
+                        switch(error.code) {
+                            case error.PERMISSION_DENIED:
+                                detailMsg = 'Izin akses lokasi ditolak oleh browser atau diblokir oleh aturan keamanan iFrame/Preview.';
+                                break;
+                            case error.POSITION_UNAVAILABLE:
+                                detailMsg = 'Informasi lokasi tidak tersedia. Sinyal GPS perangkat tidak ditemukan.';
+                                break;
+                            case error.TIMEOUT:
+                                detailMsg = 'Waktu permintaan lokasi habis (Timeout). Cobalah di area terbuka.';
+                                break;
+                        }
+                        showAlertDialog('GPS Gagal', `${detailMsg}\n\nSolusi: Masukkan koordinat Latitude, Longitude secara manual (misal dari Google Maps) atau klik tombol "Pusat Kolaka".`);
+                    },
+                    options
+                );
+            } else {
+                showAlertDialog('Akses Ditolak', 'Browser Anda tidak mendukung fitur Geolocation GPS.');
+            }
+        }
+
+        function setPresetCoords() {
+            document.getElementById('input-coords').value = '-4.0532, 121.6045';
+        }
+
+        async function saveData(e) {
+            e.preventDefault();
+
+            const editId = document.getElementById('edit-id').value;
+            const street = document.getElementById('input-street').value;
+            const coordsStr = document.getElementById('input-coords').value;
+            const risk = document.getElementById('input-risk').value;
+            const cause = document.getElementById('input-cause').value;
+            const facility = document.getElementById('input-facility').value;
+            const recommendation = document.getElementById('input-recommendation').value;
+            const photoUrlInput = document.getElementById('input-photo-url').value;
+
+            const coordParts = coordsStr.split(',');
+            let lat = -4.0532;
+            let lng = 121.6045;
+            if (coordParts.length === 2) {
+                lat = parseFloat(coordParts[0].trim()) || lat;
+                lng = parseFloat(coordParts[1].trim()) || lng;
+            }
+
+            let photo = currentUploadedPhotoBase64 || photoUrlInput || 'https://images.unsplash.com/photo-1515162816999-a0c47dc192f7?w=500&auto=format&fit=crop&q=60';
+
+            const newItem = {
+                id: editId || ('BLK-' + String(Date.now()).slice(-6)),
+                street,
+                coords: coordsStr,
+                lat,
+                lng,
+                risk,
+                cause,
+                facility,
+                recommendation,
+                photo
+            };
+
+            if (currentUser && db) {
+                const colRef = collection(db, 'artifacts', appId, 'public', 'data', 'blackspots');
+                try {
+                    const docRef = doc(colRef, newItem.id);
+                    await setDoc(docRef, {
+                        ...newItem,
+                        updatedAt: new Date().toISOString()
+                    }, { merge: true });
+                } catch (err) {
+                    console.error("Cloud save error, saving locally:", err);
+                    saveToLocalArray(newItem);
+                }
+            } else {
+                saveToLocalArray(newItem);
+            }
+
+            closeModal();
+        }
+
+        function saveToLocalArray(item) {
+            const idx = blackspots.findIndex(b => b.id === item.id);
+            if (idx >= 0) {
+                blackspots[idx] = item;
+            } else {
+                blackspots.push(item);
+            }
+            localStorage.setItem('sispedal_local_data', JSON.stringify(blackspots));
+            renderAllViews();
+        }
+
+        function editData(id) {
+            const spot = blackspots.find(b => b.id === id);
+            if (!spot) return;
+
+            document.getElementById('edit-id').value = spot.id;
+            document.getElementById('input-street').value = spot.street;
+            document.getElementById('input-coords').value = spot.coords;
+            document.getElementById('input-risk').value = spot.risk;
+            document.getElementById('input-cause').value = spot.cause;
+            document.getElementById('input-facility').value = spot.facility;
+            document.getElementById('input-recommendation').value = spot.recommendation;
+            document.getElementById('input-photo-url').value = spot.photo.startsWith('data:') ? '' : spot.photo;
+
+            if (spot.photo) {
+                document.getElementById('photo-preview').src = spot.photo;
+                document.getElementById('photo-preview-container').classList.remove('hidden');
+            } else {
+                document.getElementById('photo-preview-container').classList.add('hidden');
+            }
+
+            document.getElementById('modal-title').innerHTML = `<i class="fa-solid fa-pen-to-square text-amber-400 mr-2"></i> Edit Data Titik Rawan`;
+            document.getElementById('modal-form').classList.remove('hidden');
+        }
+
+        async function deleteData(id) {
+            const confirmDelete = await showConfirmDialog(
+                'Hapus Titik Rawan?', 
+                'Apakah Anda yakin ingin menghapus data ini? Data yang dihapus tidak akan dikembalikan.',
+                true
+            );
+
+            if (confirmDelete) {
+                // Perbaikan: Hapus data baik di database cloud maupun memori/lokal
+                if (currentUser && db) {
+                    try {
+                        const docRef = doc(db, 'artifacts', appId, 'public', 'data', 'blackspots', id);
+                        await deleteDoc(docRef);
+                    } catch (err) {
+                        console.error("Delete error in cloud, deleting locally:", err);
+                    }
+                }
+                
+                // Fallback & update lokal langsung
+                blackspots = blackspots.filter(b => b.id !== id);
+                localStorage.setItem('sispedal_local_data', JSON.stringify(blackspots));
+                renderAllViews();
+            }
+        }
+
+        async function resetData() {
+            const confirmReset = await showConfirmDialog(
+                'Isi Ulang Data Sampel?', 
+                'Apakah Anda yakin ingin mengisi ulang database dengan data sampel standar Kolaka?',
+                false
+            );
+
+            if (confirmReset) {
+                localStorage.setItem('sispedal_seeded', 'true');
+                if (currentUser && db) {
+                    try {
+                        await seedDefaultData();
+                    } catch (err) {
+                        console.error("Reset error:", err);
+                    }
+                }
+                blackspots = [...initialBlackspots];
+                localStorage.setItem('sispedal_local_data', JSON.stringify(blackspots));
+                renderAllViews();
+            }
+        }
+
+        function openDetailModal(id) {
+            const spot = blackspots.find(b => b.id === id);
+            if (!spot) return;
+
+            const body = document.getElementById('detail-body');
+            body.innerHTML = `
+                <img src="${spot.photo}" alt="${spot.street}" class="w-full h-48 object-cover rounded-xl border border-slate-200 mb-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-mono text-slate-500">${spot.id}</span>
+                    ${getRiskBadgeHTML(spot.risk)}
+                </div>
+                <div>
+                    <h4 class="font-bold text-slate-900 text-sm">${spot.street}</h4>
+                    <p class="font-mono text-slate-500 text-xs">Koordinat: ${spot.coords}</p>
+                </div>
+                <div class="bg-slate-50 p-3 rounded-xl border border-slate-200 space-y-2">
+                    <p><strong class="text-slate-800">Penyebab Utama Kecelakaan:</strong><br><span class="text-slate-600">${spot.cause}</span></p>
+                    <p><strong class="text-slate-800">Kondisi Fasilitas Jalan saat ini:</strong><br><span class="text-slate-600">${spot.facility}</span></p>
+                    <p><strong class="text-dishub-800">Rekomendasi Penanganan DISHUB:</strong><br><span class="text-dishub-900 font-medium">${spot.recommendation}</span></p>
+                </div>
+                <div class="pt-3 border-t border-slate-200 flex justify-between items-center">
+                    <span class="text-[11px] text-slate-400">Aksi Kelola Data</span>
+                    <div class="flex space-x-2">
+                        <button onclick="closeDetailModal(); editData('${spot.id}');" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg text-xs flex items-center space-x-1 shadow-sm transition">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                            <span>Edit Data</span>
+                        </button>
+                        <button onclick="closeDetailModal(); deleteData('${spot.id}');" class="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg text-xs flex items-center space-x-1 shadow-sm transition">
+                            <i class="fa-solid fa-trash-can"></i>
+                            <span>Hapus</span>
+                        </button>
+                    </div>
+                </div>
+            `;
+            document.getElementById('modal-detail').classList.remove('hidden');
+        }
+
+        function closeDetailModal() {
+            document.getElementById('modal-detail').classList.add('hidden');
+        }
+
+        function exportToExcel() {
+            const excelData = blackspots.map((item, idx) => ({
+                'No': idx + 1,
+                'ID Titik': item.id,
+                'Nama Jalan & Lokasi': item.street,
+                'Titik Koordinat (Lat, Lng)': item.coords,
+                'Tingkat Kerawanan': item.risk,
+                'Penyebab Utama Kecelakaan': item.cause,
+                'Kondisi Fasilitas Jalan Saat Ini': item.facility,
+                'Rekomendasi Penanganan DISHUB': item.recommendation
+            }));
+
+            const worksheet = XLSX.utils.json_to_sheet(excelData);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Daerah Rawan Kecelakaan");
+
+            worksheet['!cols'] = [
+                { wch: 5 },  
+                { wch: 10 }, 
+                { wch: 35 }, 
+                { wch: 22 }, 
+                { wch: 18 }, 
+                { wch: 35 }, 
+                { wch: 40 }, 
+                { wch: 45 }  
+            ];
+
+            XLSX.writeFile(workbook, `Data_Rawan_Kecelakaan_DISHUB_Kolaka_${new Date().toISOString().slice(0,10)}.xlsx`);
+        }
+
+        function exportToCSV() {
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += "No,ID,Nama Jalan,Titik Koordinat,Tingkat Kerawanan,Penyebab Utama Kecelakaan,Kondisi Fasilitas Jalan,Rekomendasi DISHUB\n";
+
+            blackspots.forEach((item, idx) => {
+                const row = [
+                    idx + 1,
+                    `"${item.id}"`,
+                    `"${item.street.replace(/"/g, '""')}"`,
+                    `"${item.coords}"`,
+                    `"${item.risk}"`,
+                    `"${item.cause.replace(/"/g, '""')}"`,
+                    `"${item.facility.replace(/"/g, '""')}"`,
+                    `"${item.recommendation.replace(/"/g, '""')}"`
+                ].join(",");
+                csvContent += row + "\n";
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `Data_Rawan_Kecelakaan_DISHUB_Kolaka_${new Date().toISOString().slice(0,10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        // Attach functions to global window for HTML inline event handlers
+        window.switchTab = switchTab;
+        window.openModal = openModal;
+        window.closeModal = closeModal;
+        window.handleFileUpload = handleFileUpload;
+        window.getCurrentLocation = getCurrentLocation;
+        window.setPresetCoords = setPresetCoords;
+        window.saveData = saveData;
+        window.editData = editData;
+        window.deleteData = deleteData;
+        window.openDetailModal = openDetailModal;
+        window.closeDetailModal = closeDetailModal;
+        window.filterData = filterData;
+        window.exportToExcel = exportToExcel;
+        window.exportToCSV = exportToCSV;
+        window.resetData = resetData;
+        window.closeCustomDialog = closeCustomDialog;
+    </script>
+</body>
+</html>
